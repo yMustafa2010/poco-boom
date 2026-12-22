@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>POCO X7 Pro Bomb</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07090e;color:#f3f5f8;font-family:system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh}
+.panel{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(94vw,560px);background:rgba(13,16,24,.92);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:12px 14px;z-index:10}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.controls{display:flex;gap:6px;flex-wrap:wrap}
+button,select{background:#1b2130;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:7px 10px;font-size:13px;font-weight:600}
+button.primary{background:#ff5a1f;color:#090b10;border-color:#ff7c4d}
+input[type=range]{width:100%;accent-color:#ff5a1f}
+.specs{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(92vw,420px);background:rgba(16,20,30,.94);border:1px solid #ff5a1f;border-radius:14px;padding:10px 14px;display:none;z-index:12;text-align:center;font-size:13px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="specs" id="specs"><b>POCO X7 Pro</b> — Dimensity 8400 Ultra | Mali-G720 | 12GB/512GB | 90W | HyperOS 4</div>
+<div class="panel">
+  <div class="row">
+    <b id="tLbl">CPU: 20°C</b>
+    <span id="tmLbl" style="color:#ffb454;font-weight:700">Timer: Ready</span>
+    <div class="controls">
+      <select id="tSel"><option value="5">5s</option><option value="10" selected>10s</option><option value="15">15s</option><option value="30">30s</option></select>
+      <button class="primary" id="startBtn">Start</button>
+      <button id="muteBtn">Sound: ON</button>
+      <button id="rstBtn">Reset</button>
+    </div>
+  </div>
+  <input id="sld" type="range" min="20" max="120" value="20" step="0.5"/>
+</div>
+<script>
+const c=document.getElementById("c"),ctx=c.getContext("2d");
+const sld=document.getElementById("sld"),tLbl=document.getElementById("tLbl"),tmLbl=document.getElementById("tmLbl");
+const tSel=document.getElementById("tSel"),startBtn=document.getElementById("startBtn"),muteBtn=document.getElementById("muteBtn"),rstBtn=document.getElementById("rstBtn"),specs=document.getElementById("specs");
+let W=0,H=0;
+function rsz(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;ctx.setTransform(d,0,0,d,0,0);}
+addEventListener("resize",rsz);rsz();
+let ac=null,muted=false,lastB=0,lastS=0;
+function au(){if(muted)return null;if(!ac)ac=new(AudioContext||webkitAudioContext)();if(ac.state==="suspended")ac.resume();return ac;}
+function beep(f,d,v){const a=au();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type="square";o.frequency.value=f;g.gain.setValueAtTime(v,a.currentTime);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+d);}
+function boom(){const a=au();if(!a)return;const n=a.sampleRate*.9,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(a.sampleRate*.28));const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type="lowpass";f.frequency.setValueAtTime(700,a.currentTime);f.frequency.exponentialRampToValueAtTime(55,a.currentTime+.85);const g=a.createGain();g.gain.setValueAtTime(.45,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.9);s.connect(f).connect(g).connect(a.destination);s.start();}
+function rr(x,y,w,h,r){r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+let temp=20,exp=false,run=false,rem=0,tot=10,parts=[],sparks=[],flash=0,wave=0;
+function rect(){const pH=130,pw=Math.min(220,W*.56,(H-pH-50)/2.1),ph=pw*2.1,px=(W-pw)/2,py=Math.max(18,(H-pH-ph)/2);return{px,py,pw,ph,fl:H-pH-10};}
+function explode(){if(exp)return;exp=true;run=false;temp=120;sld.value=120;flash=.9;wave=12;specs.style.display="block";boom();const{px,py,pw,ph}=rect(),cx=px+pw/2,cy=py+ph/2;
+const defs=[["BACK",pw*.9,ph*.9,"#151821"],["6000mAh",pw*.62,ph*.32,"#2b3242"],["50MP",pw*.5,60,"#0b0d12"],["D8400U",50,50,"#1f2937"],["COG",34,34,"#f59e0b"],["COG",26,26,"#9ca3af"]];
+parts=defs.map(([l,w,h,col])=>{const a=Math.random()*6.28,sp=300+Math.random()*520;return{l,w,h,col,x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-320,rot:0,vr:(Math.random()-.5)*12};});
+for(let i=0;i<60;i++){const a=Math.random()*6.28,sp=150+Math.random()*650;sparks.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-120,life:1});}}
+function reset(){exp=false;run=false;rem=0;temp=20;sld.value=20;parts=[];sparks=[];flash=0;wave=0;specs.style.display="none";tmLbl.textContent="Timer: Ready";}
+startBtn.onclick=()=>{au();reset();tot=+tSel.value;rem=tot;run=true;beep(900,.08,.06);};
+sld.oninput=()=>{au();run=false;temp=+sld.value;tmLbl.textContent="Manual";if(temp>=120)explode();};
+muteBtn.onclick=()=>{muted=!muted;muteBtn.textContent=muted?"Sound: OFF":"Sound: ON";};
+rstBtn.onclick=reset;
+let last=performance.now();
+function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;
+if(run&&!exp){rem=Math.max(0,rem-dt);const p=1-rem/tot;temp=20+p*100;sld.value=temp.toFixed(1);tmLbl.textContent="Timer: "+rem.toFixed(1)+"s";if(now-lastB>Math.max(130,800-p*650)){lastB=now;beep(850+p*800,.05,.05);}if(rem<=0)explode();}
+const heat=Math.max(0,Math.min(1,(temp-20)/100));tLbl.textContent="CPU: "+Math.round(temp)+"°C";
+ctx.fillStyle="#07090e";ctx.fillRect(0,0,W,H);const{px,py,pw,ph,fl}=rect();
+if(!exp){const sh=temp>80?((temp-80)/40)*8:0,sx=(Math.random()-.5)*sh*2,sy=(Math.random()-.5)*sh*2;
+ctx.save();ctx.translate(px+sx,py+sy);ctx.fillStyle="#141720";rr(0,0,pw,ph,30);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=heat>.5?"#ff5a1f":"#3c465c";ctx.stroke();
+if(heat>.02){const g=ctx.createRadialGradient(pw*.5,ph*.42,4,pw*.5,ph*.42,pw*(.3+heat*.45));g.addColorStop(0,`rgba(255,235,140,${heat*.95})`);g.addColorStop(.4,`rgba(255,95,15,${heat*.8})`);g.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=g;rr(4,4,pw-8,ph-8,27);ctx.fill();}
+ctx.fillStyle="#090b10";rr(16,20,62,116,28);ctx.fill();ctx.strokeStyle="#5b6478";ctx.stroke();
+[50,106].forEach(y=>{ctx.beginPath();ctx.arc(47,y,18,0,6.28);ctx.fillStyle="#181d28";ctx.fill();ctx.stroke();});
+ctx.fillStyle="#fae7a8";rr(90,52,11,30,5);ctx.fill();
+ctx.save();ctx.translate(34,ph-70);ctx.rotate(-Math.PI/2);ctx.fillStyle="#fff";ctx.font="900 20px sans-serif";ctx.fillText("POCO",0,0);ctx.restore();ctx.restore();}
+else{if(wave>0){wave+=dt*900;ctx.beginPath();ctx.arc(px+pw/2,py+ph/2,wave,0,6.28);ctx.strokeStyle=`rgba(255,165,50,${Math.max(0,1-wave/650)})`;ctx.lineWidth=7;ctx.stroke();}
+parts.forEach(p=>{p.vy+=1200*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt;const hw=p.w*.45,hh=p.h*.45,sp=Math.hypot(p.vx,p.vy);
+if(p.x-hw<6){p.x=6+hw;p.vx=Math.abs(p.vx)*.78;if(sp>220)beep(220,.04,.03);}if(p.x+hw>W-6){p.x=W-6-hw;p.vx=-Math.abs(p.vx)*.78;if(sp>220)beep(240,.04,.03);}
+if(p.y-hh<6){p.y=6+hh;p.vy=Math.abs(p.vy)*.75;}if(p.y+hh>fl){p.y=fl-hh;p.vy=-Math.abs(p.vy)*.74;p.vx*=.92;if(sp>200)beep(170,.05,.04);}
+ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.col;ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=2;
+if(p.l==="COG"){ctx.beginPath();ctx.arc(0,0,p.w*.48,0,6.28);ctx.fill();ctx.stroke();}else{rr(-p.w/2,-p.h/2,p.w,p.h,9);ctx.fill();ctx.stroke();}
+ctx.fillStyle="#fff";ctx.font="700 10px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(p.l,0,0);ctx.restore();});}
+sparks.forEach((s,i)=>{s.vy+=600*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;if(s.life<=0){sparks.splice(i,1);return;}ctx.fillStyle=`rgba(255,150,40,${s.life})`;ctx.fillRect(s.x-3,s.y-3,6,6);});
+if(flash>0){ctx.fillStyle=`rgba(255,190,90,${flash})`;ctx.fillRect(0,0,W,H);flash=Math.max(0,flash-dt*2.4);}
+requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
