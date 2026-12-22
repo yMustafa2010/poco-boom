@@ -49,59 +49,77 @@ let W=0,H=0;
 function rsz(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;ctx.setTransform(d,0,0,d,0,0);}
 addEventListener("resize",rsz);rsz();
 
-let ac=null,muted=false,lastB=0,lastS=0,lastBounce=0,whineOsc=null,whineGain=null;
+let ac=null,muted=false,lastB=0,lastS=0,lastBounce=0,whineOsc=null,whineGain=null,audioUnlocked=false;
 function au(){
   if(muted)return null;
-  if(!ac){ac=new(AudioContext||webkitAudioContext)();whineOsc=ac.createOscillator();whineGain=ac.createGain();whineOsc.type="sawtooth";const lp=ac.createBiquadFilter();lp.type="bandpass";lp.frequency.value=1200;whineGain.gain.value=0;whineOsc.connect(lp);lp.connect(whineGain);whineGain.connect(ac.destination);whineOsc.start();}
+  if(!ac){
+    const AC=window.AudioContext||window.webkitAudioContext;
+    ac=new AC();
+    whineOsc=ac.createOscillator();
+    whineGain=ac.createGain();
+    whineOsc.type="sawtooth";
+    const lp=ac.createBiquadFilter();
+    lp.type="bandpass";
+    lp.frequency.value=1200;
+    whineGain.gain.value=0;
+    whineOsc.connect(lp);lp.connect(whineGain);whineGain.connect(ac.destination);
+    whineOsc.start();
+  }
   if(ac.state==="suspended")ac.resume();
+  if(!audioUnlocked){
+    audioUnlocked=true;
+    const g=ac.createGain();g.gain.value=0.0001;
+    const b=ac.createBuffer(1,1,ac.sampleRate);
+    const s=ac.createBufferSource();s.buffer=b;s.connect(g);g.connect(ac.destination);s.start();
+  }
   return ac;
 }
 function setWhine(heat,exp){
   if(!ac||!whineOsc||!whineGain)return;
   const t=ac.currentTime;
-  if(muted||exp||heat<.22){whineGain.gain.setTargetAtTime(0,t,.08);return;}
-  whineOsc.frequency.setTargetAtTime(240+heat*1550,t,.07);
-  whineGain.gain.setTargetAtTime(.008+heat*.026,t,.07);
+  if(muted||exp||heat<.2){whineGain.gain.setTargetAtTime(0,t,.04);return;}
+  whineOsc.frequency.setTargetAtTime(260+heat*1600,t,.04);
+  whineGain.gain.setTargetAtTime(.014+heat*.032,t,.04);
 }
 function beep(f,d,v){
   const a=au();if(!a)return;
   const o=a.createOscillator(),g=a.createGain();
   o.type="triangle";o.frequency.setValueAtTime(f,a.currentTime);
   g.gain.setValueAtTime(v,a.currentTime);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);
-  o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+d);
+  o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d);
 }
 function sizzle(heat){
   const a=au();if(!a)return;
   const n=Math.floor(a.sampleRate*.09),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);
-  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,1.6);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,1.5);
   const s=a.createBufferSource();s.buffer=b;
-  const hp=a.createBiquadFilter();hp.type="highpass";hp.frequency.value=2900+heat*1800;
-  const g=a.createGain();g.gain.value=.04+.09*heat;
-  s.connect(hp).connect(g).connect(a.destination);s.start();
+  const hp=a.createBiquadFilter();hp.type="highpass";hp.frequency.value=2600+heat*1800;
+  const g=a.createGain();g.gain.value=.07+.12*heat;
+  s.connect(hp);hp.connect(g);g.connect(a.destination);s.start();
 }
 function bounceSound(sp){
   const a=au();if(!a)return;
-  const now=performance.now();if(now-lastBounce<55)return;lastBounce=now;
+  const now=performance.now();if(now-lastBounce<50)return;lastBounce=now;
   const o=a.createOscillator(),g=a.createGain();
   const k=Math.min(1,sp/850);
   o.type=Math.random()>.5?"sine":"triangle";
-  o.frequency.setValueAtTime(140+Math.random()*280,a.currentTime);
-  o.frequency.exponentialRampToValueAtTime(68,a.currentTime+.12);
-  g.gain.setValueAtTime(.03+k*.09,a.currentTime);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.13);
-  o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.14);
+  o.frequency.setValueAtTime(150+Math.random()*290,a.currentTime);
+  o.frequency.exponentialRampToValueAtTime(70,a.currentTime+.12);
+  g.gain.setValueAtTime(.04+k*.11,a.currentTime);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.13);
+  o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.14);
 }
 function boom(){
   const a=au();if(!a)return;
   const t=a.currentTime,n=Math.floor(a.sampleRate*1.15),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);
   for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(a.sampleRate*.32));
   const s=a.createBufferSource();s.buffer=b;
-  const lp=a.createBiquadFilter();lp.type="lowpass";lp.frequency.setValueAtTime(980,t);lp.frequency.exponentialRampToValueAtTime(48,t+1.05);
-  const g=a.createGain();g.gain.setValueAtTime(.55,t);g.gain.exponentialRampToValueAtTime(.001,t+1.1);
-  s.connect(lp).connect(g).connect(a.destination);s.start();
+  const lp=a.createBiquadFilter();lp.type="lowpass";lp.frequency.setValueAtTime(1050,t);lp.frequency.exponentialRampToValueAtTime(48,t+1.05);
+  const g=a.createGain();g.gain.setValueAtTime(.65,t);g.gain.exponentialRampToValueAtTime(.001,t+1.1);
+  s.connect(lp);lp.connect(g);g.connect(a.destination);s.start();
   const o=a.createOscillator(),og=a.createGain();
-  o.type="sine";o.frequency.setValueAtTime(155,t);o.frequency.exponentialRampToValueAtTime(34,t+.42);
-  og.gain.setValueAtTime(.42,t);og.gain.exponentialRampToValueAtTime(.001,t+.45);
-  o.connect(og).connect(a.destination);o.start();o.stop(t+.46);
+  o.type="sine";o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(34,t+.42);
+  og.gain.setValueAtTime(.48,t);og.gain.exponentialRampToValueAtTime(.001,t+.45);
+  o.connect(og);og.connect(a.destination);o.start();o.stop(t+.46);
 }
 
 function rr(x,y,w,h,r){r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
@@ -127,10 +145,10 @@ function explode(){
 }
 function reset(){exp=false;run=false;rem=0;temp=20;sld.value=20;parts=[];sparks=[];smoke=[];flash=0;wave=0;specs.style.display="none";tmLbl.textContent="Timer: Ready";setWhine(0,false);}
 
-startBtn.onclick=()=>{au();reset();tot=+tSel.value;rem=tot;run=true;beep(920,.08,.06);};
-sld.oninput=()=>{au();run=false;temp=+sld.value;tmLbl.textContent="Manual";if(temp>=120)explode();};
-muteBtn.onclick=()=>{muted=!muted;muteBtn.textContent=muted?"Sound: OFF":"Sound: ON";setWhine(0,muted);};
-rstBtn.onclick=reset;
+startBtn.onclick=()=>{const a=au();if(a&&a.state==="suspended")a.resume();reset();tot=+tSel.value;rem=tot;run=true;beep(980,.09,.09);};
+sld.oninput=()=>{const a=au();if(a&&a.state==="suspended")a.resume();run=false;temp=+sld.value;tmLbl.textContent="Manual";if(temp>60&&Math.random()<.35)sizzle((temp-20)/100);if(temp>=120)explode();};
+muteBtn.onclick=()=>{muted=!muted;muteBtn.textContent=muted?"Sound: OFF":"Sound: ON";setWhine(0,muted);if(!muted)beep(740,.06,.07);};
+rstBtn.onclick=()=>{au();reset();beep(520,.06,.06);};
 
 function drawPhone(px,py,pw,ph,heat,sx,sy){
   ctx.save();ctx.translate(px+sx,py+sy);
@@ -153,7 +171,6 @@ function drawPhone(px,py,pw,ph,heat,sx,sy){
     ctx.fillStyle=g;rr(4,4,pw-8,ph-8,30);ctx.fill();
   }
 
-  // Camera island
   ctx.fillStyle="#0a0d13";rr(18,22,72,136,34);ctx.fill();
   ctx.lineWidth=2.2;ctx.strokeStyle="#58647d";ctx.stroke();
   [56,120].forEach(y=>{
@@ -164,7 +181,6 @@ function drawPhone(px,py,pw,ph,heat,sx,sy){
   ctx.fillStyle="#fbe8a6";rr(102,58,12,38,6);ctx.fill();
   ctx.fillStyle="rgba(255,255,255,.45)";ctx.font="700 8px system-ui,sans-serif";ctx.fillText("50MP OIS",100,118);
 
-  // POCO badge
   ctx.save();ctx.translate(38,ph-78);ctx.rotate(-Math.PI/2);
   ctx.fillStyle="rgba(255,255,255,.9)";ctx.font="900 22px system-ui,sans-serif";ctx.fillText("POCO",0,0);
   ctx.font="700 9px system-ui,sans-serif";ctx.fillStyle="rgba(255,255,255,.55)";ctx.fillText("X7 PRO",56,-5);
@@ -178,14 +194,14 @@ function loop(now){
   if(run&&!exp){
     rem=Math.max(0,rem-dt);const p=1-rem/tot;temp=20+p*100;sld.value=temp.toFixed(1);
     tmLbl.textContent="Timer: "+rem.toFixed(1)+"s";
-    if(now-lastB>Math.max(125,780-p*640)){lastB=now;beep(880+p*860,.055,.055);}
+    if(now-lastB>Math.max(125,780-p*640)){lastB=now;beep(880+p*860,.055,.07);}
     if(rem<=0)explode();
   }
   const heat=Math.max(0,Math.min(1,(temp-20)/100));
   setWhine(heat,exp);
   tLbl.textContent="CPU: "+Math.round(temp)+"°C";
   tLbl.style.color=temp>95?"#ff4d4d":temp>70?"#ffb454":"#f3f5f8";
-  if(temp>70&&!exp&&now-lastS>(190-heat*120)){lastS=now;sizzle(heat);}
+  if(temp>65&&!exp&&now-lastS>(170-heat*110)){lastS=now;sizzle(heat);}
 
   ctx.fillStyle="#06080d";ctx.fillRect(0,0,W,H);
   const{px,py,pw,ph,fl}=rect();
